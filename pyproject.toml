@@ -12,6 +12,7 @@ dependencies = [
     "streamlit>=1.37.0",
     "pydot>=2.0.0",
     "pyvis>=0.3.2",
+    "requests>=2.32.5",
 ]
 
 [tool.hatch.build.targets.wheel]

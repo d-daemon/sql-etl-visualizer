@@ -1020,6 +1020,7 @@ dependencies = [
     { name = "networkx" },
     { name = "pydot" },
     { name = "pyvis" },
+    { name = "requests" },
     { name = "sqlglot" },
     { name = "streamlit" },
 ]
@@ -1035,6 +1036,7 @@ requires-dist = [
     { name = "networkx", specifier = ">=3.2.1" },
     { name = "pydot", specifier = ">=2.0.0" },
     { name = "pyvis", specifier = ">=0.3.2" },
+    { name = "requests", specifier = ">=2.32.5" },
     { name = "sqlglot", specifier = ">=25.0.0" },
     { name = "streamlit", specifier = ">=1.37.0" },
 ]
