@@ -1,0 +1,103 @@
+{
+  "directed": true,
+  "multigraph": false,
+  "graph": {},
+  "nodes": [
+    {
+      "type": "source",
+      "id": "RAW.ACCOUNT_BASE"
+    },
+    {
+      "type": "source",
+      "id": "active_customers"
+    },
+    {
+      "type": "target",
+      "id": "STG.CUST_ACCT_LINK"
+    },
+    {
+      "type": "source",
+      "id": "SOURCE_SYSTEM.ACCOUNTS"
+    },
+    {
+      "type": "source",
+      "id": "RAW.CUSTOMER_BASE"
+    },
+    {
+      "type": "source",
+      "id": "SOURCE_SYSTEM.CUSTOMERS"
+    },
+    {
+      "type": "target",
+      "id": "MART.SEGMENT_BALANCE_SUMMARY"
+    }
+  ],
+  "links": [
+    {
+      "file": "examples/sql/01_granular_extract.sql",
+      "stmt_idx": 1,
+      "source": "RAW.ACCOUNT_BASE",
+      "target": "RAW.ACCOUNT_BASE"
+    },
+    {
+      "file": "examples/sql/02_intermediate_transform.sql",
+      "stmt_idx": 0,
+      "source": "RAW.ACCOUNT_BASE",
+      "target": "STG.CUST_ACCT_LINK"
+    },
+    {
+      "file": "examples/sql/02_intermediate_transform.sql",
+      "stmt_idx": 0,
+      "source": "active_customers",
+      "target": "STG.CUST_ACCT_LINK"
+    },
+    {
+      "file": "examples/sql/02_intermediate_transform.sql",
+      "stmt_idx": 0,
+      "source": "STG.CUST_ACCT_LINK",
+      "target": "STG.CUST_ACCT_LINK"
+    },
+    {
+      "file": "examples/sql/03_final_aggregation.sql",
+      "stmt_idx": 0,
+      "source": "STG.CUST_ACCT_LINK",
+      "target": "MART.SEGMENT_BALANCE_SUMMARY"
+    },
+    {
+      "file": "examples/sql/01_granular_extract.sql",
+      "stmt_idx": 1,
+      "source": "SOURCE_SYSTEM.ACCOUNTS",
+      "target": "RAW.ACCOUNT_BASE"
+    },
+    {
+      "file": "examples/sql/01_granular_extract.sql",
+      "stmt_idx": 0,
+      "source": "RAW.CUSTOMER_BASE",
+      "target": "RAW.CUSTOMER_BASE"
+    },
+    {
+      "file": "examples/sql/03_final_aggregation.sql",
+      "stmt_idx": 0,
+      "source": "RAW.CUSTOMER_BASE",
+      "target": "MART.SEGMENT_BALANCE_SUMMARY"
+    },
+    {
+      "file": "examples/sql/02_intermediate_transform.sql",
+      "stmt_idx": 0,
+      "source": "RAW.CUSTOMER_BASE",
+      "target": "STG.CUST_ACCT_LINK"
+    },
+    {
+      "file": "examples/sql/01_granular_extract.sql",
+      "stmt_idx": 0,
+      "source": "SOURCE_SYSTEM.CUSTOMERS",
+      "target": "RAW.CUSTOMER_BASE"
+    },
+    {
+      "file": "examples/sql/03_final_aggregation.sql",
+      "stmt_idx": 0,
+      "source": "MART.SEGMENT_BALANCE_SUMMARY",
+      "target": "MART.SEGMENT_BALANCE_SUMMARY"
+    }
+  ]
+}

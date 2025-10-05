@@ -1,0 +1,20 @@
+digraph {
+"RAW.ACCOUNT_BASE" [type=source];
+active_customers [type=source];
+"STG.CUST_ACCT_LINK" [type=target];
+"SOURCE_SYSTEM.ACCOUNTS" [type=source];
+"RAW.CUSTOMER_BASE" [type=source];
+"SOURCE_SYSTEM.CUSTOMERS" [type=source];
+"MART.SEGMENT_BALANCE_SUMMARY" [type=target];
+"RAW.ACCOUNT_BASE" -> "RAW.ACCOUNT_BASE" [file="examples/sql/01_granular_extract.sql", stmt_idx=1];
+"RAW.ACCOUNT_BASE" -> "STG.CUST_ACCT_LINK" [file="examples/sql/02_intermediate_transform.sql", stmt_idx=0];
+active_customers -> "STG.CUST_ACCT_LINK" [file="examples/sql/02_intermediate_transform.sql", stmt_idx=0];
+"STG.CUST_ACCT_LINK" -> "STG.CUST_ACCT_LINK" [file="examples/sql/02_intermediate_transform.sql", stmt_idx=0];
+"STG.CUST_ACCT_LINK" -> "MART.SEGMENT_BALANCE_SUMMARY" [file="examples/sql/03_final_aggregation.sql", stmt_idx=0];
+"SOURCE_SYSTEM.ACCOUNTS" -> "RAW.ACCOUNT_BASE" [file="examples/sql/01_granular_extract.sql", stmt_idx=1];
+"RAW.CUSTOMER_BASE" -> "RAW.CUSTOMER_BASE" [file="examples/sql/01_granular_extract.sql", stmt_idx=0];
+"RAW.CUSTOMER_BASE" -> "MART.SEGMENT_BALANCE_SUMMARY" [file="examples/sql/03_final_aggregation.sql", stmt_idx=0];
+"RAW.CUSTOMER_BASE" -> "STG.CUST_ACCT_LINK" [file="examples/sql/02_intermediate_transform.sql", stmt_idx=0];
+"SOURCE_SYSTEM.CUSTOMERS" -> "RAW.CUSTOMER_BASE" [file="examples/sql/01_granular_extract.sql", stmt_idx=0];
+"MART.SEGMENT_BALANCE_SUMMARY" -> "MART.SEGMENT_BALANCE_SUMMARY" [file="examples/sql/03_final_aggregation.sql", stmt_idx=0];
+}
