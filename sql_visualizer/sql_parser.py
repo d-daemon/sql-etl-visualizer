@@ -66,7 +66,6 @@ def _table_fqn(table: exp.Table) -> str:
       dataset.table
       table
     """
-    # sqlglot stores parts reversed in .parts (table, db, catalog)
     parts: List[str] = []
     if table.this:
         parts.append(table.this.name)
@@ -77,26 +76,26 @@ def _table_fqn(table: exp.Table) -> str:
     return ".".join(reversed(parts)) if parts else table.sql(dialect="bigquery")
 
 
-def _collect_source_tables(node: exp.Expression) -> Set[str]:
-    """Collect all physical table references under node, excluding CTE names."""
-    sources: Set[str] = set()
-    for t in node.find_all(exp.Table):
-        # Exclude UNNEST and pseudo tables
-        if isinstance(t.parent, exp.Unnest):
-            continue
-        # Exclude CTE references: if table name matches a WITH alias in scope
-        if _is_cte_reference(t):
-            continue
-        sources.add(_table_fqn(t))
-    return sources
-
-
 def _is_cte_reference(t: exp.Table) -> bool:
-    # If the table is unqualified and there is a WITH entry above, sqlglot marks it as .is_cte
     try:
         return bool(getattr(t, "is_cte", False))
     except Exception:
         return False
+
+
+def _collect_source_tables(node: exp.Expression, cte_names: Optional[Set[str]] = None) -> Set[str]:
+    """Collect all physical table references under node, excluding CTEs."""
+    sources: Set[str] = set()
+    for t in node.find_all(exp.Table):
+        if isinstance(t.parent, exp.Unnest):
+            continue
+        name = _table_fqn(t)
+        if cte_names and name in cte_names:
+            continue
+        if _is_cte_reference(t):
+            continue
+        sources.add(name)
+    return sources
 
 
 def _extract_targets(stmt: exp.Expression) -> Set[str]:
@@ -118,14 +117,13 @@ def _extract_targets(stmt: exp.Expression) -> Set[str]:
         if isinstance(mg.this, exp.Table):
             targets.add(_table_fqn(mg.this))
 
-    # DELETE/UPDATE target tables are writes too, but usually lineage cares about SELECT-producing targets
-    # Uncomment if you want to include them as targets:
-    for upd in stmt.find_all(exp.Update):
-        if isinstance(upd.this, exp.Table):
-            targets.add(_table_fqn(upd.this))
+    # DELETE/UPDATE optional — treat as writes only if desired
     for dele in stmt.find_all(exp.Delete):
         if isinstance(dele.this, exp.Table):
             targets.add(_table_fqn(dele.this))
+    for upd in stmt.find_all(exp.Update):
+        if isinstance(upd.this, exp.Table):
+            targets.add(_table_fqn(upd.this))
 
     return targets
 
@@ -137,10 +135,7 @@ def _extract_cte_sources(stmt: exp.Expression) -> Dict[str, Set[str]]:
     if not isinstance(with_exp, exp.With):
         return out
     for c in with_exp.find_all(exp.CTE):
-        name = c.alias_or_name
-        if not name:
-            # Fallback
-            name = c.this.alias_or_name or "<cte>"
+        name = c.alias_or_name or "<cte>"
         out[name] = _collect_source_tables(c.this)
     return out
 
@@ -152,15 +147,15 @@ def parse_sql_text(sql_text: str, dialect: str = "bigquery") -> List[StatementLi
 
     for idx, stmt in enumerate(parsed):
         try:
-            targets = _extract_targets(stmt)
             ctes = _extract_cte_sources(stmt)
-
-            # Sources for the whole statement. This includes sources used inside CTEs and the main query.
-            sources = _collect_source_tables(stmt)
-
-            # Remove any CTE names mistakenly included as sources
             cte_names = set(ctes.keys())
-            sources = {s for s in sources if s not in cte_names}
+
+            # collect sources excluding any CTE names
+            sources = _collect_source_tables(stmt, cte_names=cte_names)
+            targets = _extract_targets(stmt)
+
+            # Remove any overlaps: if table is both read and written in same statement (e.g. DELETE/INSERT pattern)
+            sources -= targets
 
             statements.append(
                 StatementLineage(
@@ -172,7 +167,6 @@ def parse_sql_text(sql_text: str, dialect: str = "bigquery") -> List[StatementLi
                 )
             )
         except Exception as e:
-            # On per-statement failure, still capture raw SQL
             statements.append(
                 StatementLineage(idx=idx, raw_sql=str(stmt), targets=set(), sources=set(), ctes={})
             )
@@ -196,21 +190,13 @@ def parse_folder(
     patterns: Tuple[str, ...] = ("*.sql",),
     exclude_dirs: Tuple[str, ...] = (".git", ".venv", "venv", "node_modules"),
 ) -> List[FileLineage]:
-    """Scan folder for SQL files and parse lineage.
-
-    Args:
-        root: project folder to scan
-        dialect: sqlglot dialect, default bigquery
-        patterns: filename globs to include
-        exclude_dirs: directory names to skip
-    """
+    """Scan folder for SQL files and parse lineage."""
     root = Path(root)
     results: List[FileLineage] = []
 
     def _iter_files() -> Iterable[Path]:
         for p in root.rglob("*"):
             if p.is_dir() and p.name in exclude_dirs:
-                # Skip walking excluded directories by not yielding their children
                 continue
             if p.is_file() and any(p.match(glob) for glob in patterns):
                 yield p
@@ -221,19 +207,16 @@ def parse_folder(
 
 
 # ----------------------------
-# Convenience: edge extraction
+# Edge extraction
 # ----------------------------
 
 def lineage_edges(files: List[FileLineage]) -> Set[Tuple[str, str, Path, int]]:
-    """Build directed edges (source -> target) with provenance.
-
-    Returns set of tuples: (source, target, file_path, statement_idx)
-    """
+    """Build directed edges (source -> target) with provenance."""
     edges: Set[Tuple[str, str, Path, int]] = set()
     for f in files:
         for stmt in f.statements:
             for tgt in stmt.targets:
-                for src in stmt.sources:
+                for src in stmt.sources - stmt.targets:
                     edges.add((src, tgt, f.file_path, stmt.idx))
     return edges
 
